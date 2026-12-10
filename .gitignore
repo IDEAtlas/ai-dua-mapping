@@ -15,6 +15,12 @@ log/
 !log/.gitkeep
 output/
 !output/.gitkeep
+log/
+!log/.gitkeep
+output/
+!output/.gitkeep
+tmp/*
+!tmp/README.md
 installers/
 core/
 # Byte-compiled / optimized / DLL files
