@@ -456,21 +456,23 @@ def get_dataloader(data_dir, dataset_modalities, model_name, batch_size=16,
     dataset = FlexibleDataset(data_dir, dataset_modalities, target_size=target_size)
     
     # Determine input format based on model type
-    # Multi-branch models: expect list of separate inputs (need input_shapes dict)
+    # Multi-branch models: expect list of separate inputs (can accept 1+ modalities)
+    # Flexible architecture - each modality gets separate branch
     multi_branch_models = ['mbcnn', 'glavitu']
     
-    # Single-input models: each receives ONE modality only
+    # Single-input models: each receives exactly ONE modality only
     # With DATASET: [S2] → receives (H,W,10)
     # With DATASET: [BD] → receives (H,W,1)
     # With DATASET: [S1] → receives (H,W,2)
+    # (concatenated format, but only 1 modality so no actual concatenation)
     single_input_models = ['unet', 'lightunet', 'fcndk6', 'deeplab', 'fpn', 'resunet']
     
     if model_name in multi_branch_models:
         return_format = 'list'
-        # Multi-branch models require exactly 2 modalities
-        if len(dataset_modalities) != 2:
+        # Multi-branch models are flexible - accept any number of modalities (1+)
+        if len(dataset_modalities) < 1:
             raise ValueError(
-                f"Multi-branch model '{model_name}' requires exactly 2 modalities, "
+                f"Multi-branch model '{model_name}' requires at least 1 modality, "
                 f"got {len(dataset_modalities)}: {dataset_modalities}"
             )
     elif model_name in single_input_models:
