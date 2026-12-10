@@ -27,6 +27,7 @@ def select_model(model_name, config):
         model = models.ResUNet(input_shape=(h,w,c), n_outputs=n_outputs, n_steps=4, start_n_filters=64, dropout=0.2)
     elif model_name == 'fpn':
         model = sm.FPN(input_shape=(h,w,c), classes=n_outputs, activation='softmax', encoder_weights=None, backbone_name='resnet50')
+        model._name = 'fpn'
     else:
         raise ValueError(f"Model {model_name} not recognized.")
     
