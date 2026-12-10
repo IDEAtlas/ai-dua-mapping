@@ -10,6 +10,9 @@ output/
 tmp/*
 !tmp/README.md
 
+# Local documentation (not committed to repo)
+AGENTS.md
+
 # Local directories (not part of project)
 installers/
 core/
