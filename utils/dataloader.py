@@ -457,15 +457,18 @@ def get_dataloader(data_dir, dataset_modalities, model_name, batch_size=16,
     
     # Determine input format based on model type
     # Multi-branch models: expect list of separate inputs (can accept 1+ modalities)
-    # Flexible architecture - each modality gets separate branch
-    multi_branch_models = ['mbcnn', 'glavitu']
+    # Flexible architecture - each modality gets separate branch/input
+    # Uses different fusion strategies:
+    #   - MB-CNN: separate branches with late fusion (concatenate at end)
+    #   - Glavitu: multi-modal fusion block (FusionBlock)
+    #   - DeepLab: early fusion (concatenate all inputs immediately)
+    multi_branch_models = ['mbcnn', 'glavitu', 'deeplab']
     
     # Single-input models: each receives exactly ONE modality only
     # With DATASET: [S2] → receives (H,W,10)
     # With DATASET: [BD] → receives (H,W,1)
     # With DATASET: [S1] → receives (H,W,2)
-    # (concatenated format, but only 1 modality so no actual concatenation)
-    single_input_models = ['unet', 'lightunet', 'fcndk6', 'deeplab', 'fpn', 'resunet']
+    single_input_models = ['unet', 'lightunet', 'fcndk6', 'fpn', 'resunet']
     
     if model_name in multi_branch_models:
         return_format = 'list'
