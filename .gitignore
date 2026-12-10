@@ -7,8 +7,7 @@ log/
 !log/.gitkeep
 output/
 !output/.gitkeep
-tmp/*
-!tmp/README.md
+tmp/
 
 # Local documentation (not committed to repo)
 AGENTS.md
