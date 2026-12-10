@@ -81,39 +81,36 @@ class Pipeline:
         return select_model(self.model, self.config)
     
     def _prepare_train_data(self):
-        """Prepare training and validation dataloaders."""
-        train_dataset = dl.MBCNNDataset(
+        """Prepare training and validation dataloaders using flexible dataloader factory."""
+        train_dataset, train_loader = dl.get_dataloader(
             os.path.join(self.data_dir, "train"),
-            target_size=self.config.PATCH_SIZE
-        )
-        train_loader = dl.mbcnn_loader(
-            train_dataset,
+            dataset_modalities=self.config.DATASET,
+            model_name=self.model,
             batch_size=self.config.BATCH_SIZE,
-            shuffle=True
+            shuffle=True,
+            target_size=self.config.PATCH_SIZE
         )
         
-        val_dataset = dl.MBCNNDataset(
+        val_dataset, val_loader = dl.get_dataloader(
             os.path.join(self.data_dir, "val"),
-            target_size=self.config.PATCH_SIZE
-        )
-        val_loader = dl.mbcnn_loader(
-            val_dataset,
+            dataset_modalities=self.config.DATASET,
+            model_name=self.model,
             batch_size=self.config.BATCH_SIZE,
-            shuffle=False
+            shuffle=False,
+            target_size=self.config.PATCH_SIZE
         )
         
         return train_loader, val_loader, train_dataset
     
     def _prepare_finetune_data(self):
-        """Prepare training dataloader for fine-tuning (no validation split)."""
-        train_dataset = dl.MBCNNDataset(
+        """Prepare training dataloader for fine-tuning (no validation split) using flexible dataloader factory."""
+        train_dataset, train_loader = dl.get_dataloader(
             os.path.join(self.data_dir, "train"),
-            target_size=self.config.PATCH_SIZE
-        )
-        train_loader = dl.mbcnn_loader(
-            train_dataset,
+            dataset_modalities=self.config.DATASET,
+            model_name=self.model,
             batch_size=self.config.FINETUNE.get('BATCH_SIZE', self.config.BATCH_SIZE),
-            shuffle=True
+            shuffle=True,
+            target_size=self.config.PATCH_SIZE
         )
         
         return train_loader, train_dataset
@@ -227,15 +224,14 @@ class Pipeline:
         model.load_weights(weight_path)
         logger.info(f"Loaded weights from: {weight_path}")
         
-        # Prepare test data
-        test_dataset = dl.MBCNNDataset(
+        # Prepare test data using flexible dataloader factory
+        test_dataset, test_loader = dl.get_dataloader(
             os.path.join(self.data_dir, 'test'),
-            target_size=self.config.PATCH_SIZE
-        )
-        test_loader = dl.mbcnn_loader(
-            test_dataset,
+            dataset_modalities=self.config.DATASET,
+            model_name=self.model,
             batch_size=self.config.BATCH_SIZE,
-            shuffle=False
+            shuffle=False,
+            target_size=self.config.PATCH_SIZE
         )
         
         # Evaluate
@@ -247,18 +243,41 @@ class Pipeline:
         logger.info(f"Frequency Weighted IoU: {fwiou:.4f}")
     
     def run_infer(self):
-        """Execute inference stage."""
+        """Execute inference stage with flexible modality support."""
         
-        # Validate inputs
-        if not self.s2 or not self.bd:
-            logger.error("Both --s2 and --bd arguments are required for inference")
-            raise ValueError("Missing required inputs: s2 and/or bd")
+        # Determine which modalities are needed based on config.DATASET
+        required_modalities = self.config.DATASET
+        logger.info(f"Inference requires modalities: {required_modalities}")
         
-        # Prepare image sources
-        image_sources = [self.s2, self.bd]
+        # Map modalities to paths
+        # Currently supports: S2 (via self.s2), BD (via self.bd)
+        modality_map = {
+            'S2': self.s2,
+            'BD': self.bd,
+        }
         
-        # Extract year from s2 path
-        year = self.s2.split('/')[-1].split('_')[1].split('.')[0]
+        # Validate that all required modalities have been provided
+        image_sources = []
+        for modality in required_modalities:
+            if modality not in modality_map:
+                logger.error(f"Modality '{modality}' not supported in inference. Supported: S2, BD")
+                raise ValueError(f"Unsupported modality in config: {modality}")
+            
+            path = modality_map[modality]
+            if not path:
+                logger.error(f"Modality '{modality}' required but not provided (missing --{modality.lower()} argument)")
+                raise ValueError(f"Missing required modality path: {modality}")
+            
+            if not os.path.exists(path):
+                logger.error(f"Modality file not found: {path}")
+                raise FileNotFoundError(f"File not found for modality {modality}: {path}")
+            
+            image_sources.append(path)
+        
+        logger.info(f"Using {len(image_sources)} modalities for inference")
+        
+        # Extract year from first image source
+        year = image_sources[0].split('/')[-1].split('_')[1].split('.')[0]
         
         # Build model
         model = self._build_model()
