@@ -457,15 +457,30 @@ def get_dataloader(data_dir, dataset_modalities, model_name, batch_size=16,
     
     # Determine input format based on model type
     # Multi-branch models: expect list of separate inputs (need input_shapes dict)
-    multi_branch_models = ['mbcnn', 'glavitu', 'deeplab']
+    multi_branch_models = ['mbcnn', 'glavitu']
     
-    # Single-input models: expect concatenated input (need single input_shape tuple)
-    single_input_models = ['unet', 'lightunet', 'fcndk6']
+    # Single-input models: each receives ONE modality only
+    # With DATASET: [S2] → receives (H,W,10)
+    # With DATASET: [BD] → receives (H,W,1)
+    # With DATASET: [S1] → receives (H,W,2)
+    single_input_models = ['unet', 'lightunet', 'fcndk6', 'deeplab', 'fpn', 'resunet']
     
     if model_name in multi_branch_models:
         return_format = 'list'
+        # Multi-branch models require exactly 2 modalities
+        if len(dataset_modalities) != 2:
+            raise ValueError(
+                f"Multi-branch model '{model_name}' requires exactly 2 modalities, "
+                f"got {len(dataset_modalities)}: {dataset_modalities}"
+            )
     elif model_name in single_input_models:
         return_format = 'concatenated'
+        # Single-input models require exactly 1 modality
+        if len(dataset_modalities) != 1:
+            raise ValueError(
+                f"Single-input model '{model_name}' requires exactly 1 modality, "
+                f"got {len(dataset_modalities)}: {dataset_modalities}"
+            )
     else:
         raise ValueError(f"Model '{model_name}' not recognized in dataloader factory")
     
