@@ -41,7 +41,7 @@ def parse_arguments():
         "--model",
         type=str,
         default="mbcnn",
-        choices=["mbcnn", "unet", "lightunet", "fcndk6", "fpn", "deeplab", "glavitu"],
+        choices=["mbcnn", "unet", "lightunet", "fcndk6", "fpn", "deeplab", "glavitu", "resunet"],
         help="Model architecture (default: mbcnn)"
     )
     parser.add_argument("--city", type=str, required=True, help="City name (e.g., Salvador, Cape-Town)")
@@ -172,11 +172,14 @@ def run_workflow_classify(city: str, country: str, year: int, city_normalized: s
     bd_path = os.path.join(cfg.RAW_DATA_PATH, "buildings/density", f"{city_normalized}_bd.tif")
     
     try:
-        pipeline = Pipeline(stage="infer", city=city_normalized, s2=s2_img, bd=bd_path, weight=weights, model=model)
+        pipeline = Pipeline(stage="infer", city=city_normalized, s2=s2_img, bd=bd_path, weight=weights, model=model, year=year)
         pipeline.run()
     except Exception as e:
         logger.error(f"[2/2] Running Classification - FAILED! {e}")
         return 1
+
+    logger.info("CLASSIFICATION WORKFLOW COMPLETED")
+    return 0
 
 
 def run_workflow_sdg_stats(city: str, country: str, year: int, city_normalized: str, model: str = "mbcnn") -> int:

@@ -277,7 +277,9 @@ class Pipeline:
         logger.info(f"Using {len(image_sources)} modalities for inference")
         
         # Extract year from first image source
-        year = image_sources[0].split('/')[-1].split('_')[1].split('.')[0]
+        year = self.year
+        if not year:
+            year = image_sources[0].split('/')[-1].split('_')[1].split('.')[0]
         
         # Build model
         model = self._build_model()
@@ -305,6 +307,7 @@ class Pipeline:
         inference_mbcnn(
             model=model,
             image_sources=image_sources,
+            modalities=required_modalities,
             save_path=output_path,
             aoi_path=os.path.join(self.config.AOI_PATH, f"{self.city}_aoi.geojson"),
             batch_size=self.config.BATCH_SIZE,

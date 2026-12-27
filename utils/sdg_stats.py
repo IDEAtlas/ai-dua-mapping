@@ -80,7 +80,10 @@ def compute_sdg111_stats(gdf, pop_raster_path, formal_val, informal_val, city, c
         logger.info(f'CRS: {crs}')
     # Area and population per polygon
     gdf['area_m2'] = gdf.geometry.area
-    stats = zonal_stats(gdf, pop_raster_path, stats='sum', nodata=nodata)
+    if gdf.empty:
+        stats = []
+    else:
+        stats = zonal_stats(gdf, pop_raster_path, stats='sum', nodata=nodata)
     gdf['pop'] = [s['sum'] if s['sum'] is not None else 0 for s in stats]
 
     # Aggregate by class
@@ -88,11 +91,14 @@ def compute_sdg111_stats(gdf, pop_raster_path, formal_val, informal_val, city, c
         'area_m2': 'sum',
         'pop': 'sum'
     }).rename(index={formal_val: 'formal', informal_val: 'informal'})
+    summary = summary.reindex(['formal', 'informal'], fill_value=0)
 
+    total_area = summary['area_m2'].sum()
+    total_pop = summary['pop'].sum()
     summary['area_ha'] = summary['area_m2'] / 10_000
     summary['area_sqkm'] = summary['area_m2'] / 1_000_000
-    summary['area_pct'] = 100 * summary['area_m2'] / summary['area_m2'].sum()
-    summary['pop_pct'] = 100 * summary['pop'] / summary['pop'].sum()
+    summary['area_pct'] = 100 * summary['area_m2'] / total_area if total_area else 0.0
+    summary['pop_pct'] = 100 * summary['pop'] / total_pop if total_pop else 0.0
 
     # Report
     total_area_ha = summary['area_ha'].sum()
@@ -135,7 +141,8 @@ def main():
     city_normalized = f"{args.city}_{args.country}".lower().replace(" ", "_").replace("-", "_")
     
     # Find classified raster with model name
-    classified_raster_path = os.path.join(cfg.PREDICTION_PATH, f"{city_normalized}.s2.bd.{args.model}.{args.year}.tif")
+    dataset_str = ".".join(m.lower() for m in cfg.DATASET)
+    classified_raster_path = os.path.join(cfg.PREDICTION_PATH, f"{city_normalized}.{dataset_str}.{args.model}.{args.year}.tif")
     if not os.path.exists(classified_raster_path):
         logger.error(f"Classified raster not found: {classified_raster_path}")
         exit(1)

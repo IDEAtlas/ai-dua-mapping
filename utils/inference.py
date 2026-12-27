@@ -2,7 +2,7 @@ import numpy as np
 from tqdm import tqdm
 import rasterio as rio
 import geopandas as gpd
-from utils.dataloader import normalize_s2
+from utils.dataloader import normalize_modality
 from tqdm import tqdm
 from rasterio.mask import mask
 from tqdm import tqdm
@@ -100,31 +100,30 @@ def preprocess_modality(image, modality):
 # inference code for Multi Modal MBCNN model
 #-------------------------------------------#
 
-def inference_mbcnn(model, image_sources, save_path, aoi_path=None, batch_size=8, stride_ratio=0.5):
-    """inference using multi branch model."""
-    # Load and preprocess input rasters
-    rasters = [rio.open(src).read().transpose(1, 2, 0) for src in image_sources]
-    rasters[0] = np.nan_to_num(rasters[0], nan=0.0)
-    
-    input1 = normalize_s2(rasters[0])  # Normalize Sentinel-2 input
-    input2 = rasters[1]
+def inference_mbcnn(model, image_sources, modalities, save_path, aoi_path=None, batch_size=8, stride_ratio=0.5):
+    """Inference using one or more modalities."""
+    if len(image_sources) != len(modalities):
+        raise ValueError(f"{len(modalities)} modalities but {len(image_sources)} sources given")
 
-    # print(f'Input 1 min: {np.min(input1)}, max: {np.max(input1)}')
-    # print(f'Input 2 min: {np.min(input2)}, max: {np.max(input2)}')
-    
-    # print(f'S2 shape: {input1.shape}')
-    # print(f'BD shape: {input2.shape}')
+    image_dict = {}
+    for modality, src in zip(modalities, image_sources):
+        with rio.open(src) as ds:
+            raster = ds.read().transpose(1, 2, 0).astype(np.float32)
+        raster = np.nan_to_num(raster, nan=0.0)
+        image_dict[modality] = normalize_modality(raster, modality)
+
+    if len(image_dict) != len(model.inputs):
+        raise ValueError(f"Model expects {len(model.inputs)} inputs but {len(image_dict)} modalities given: {modalities}")
 
     patch_height, patch_width = model.inputs[0].shape[1:3]
     stride = int(patch_height * stride_ratio)
-    image_height, image_width = input1.shape[:2]
+    image_height, image_width = next(iter(image_dict.values())).shape[:2]
     classes = model.outputs[0].shape[-1]  # assuming single task output
 
     y_pred = np.zeros((image_height, image_width, classes), dtype=np.float32)
     count_map = np.zeros((image_height, image_width, classes), dtype=np.float32)
 
     # create a dict with insertion order matching model input order
-    image_dict = {"S2": input1, "BD": input2} 
     dataset = PatchGenerator(image_dict, patch_height, patch_width, stride, batch_size)
     window = hann_window(patch_height)[..., np.newaxis]  # Expand dims to match prediction shape
 
@@ -132,6 +131,8 @@ def inference_mbcnn(model, image_sources, save_path, aoi_path=None, batch_size=8
 
     for batch in dataset:
         input_patches, batch_coords = batch  # batch_coords is a list of (y, x) pairs
+        if len(input_patches) == 1:
+            input_patches = input_patches[0]
 
         batch_predictions = model.predict(input_patches, verbose=0)
 
